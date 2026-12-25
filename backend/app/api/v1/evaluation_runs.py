@@ -1,0 +1,149 @@
+
+from datetime import datetime, timezone
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import EvaluationRun, Experiment
+from app.schemas import (
+    EvaluationRunCreate,
+    EvaluationRunUpdate,
+    EvaluationRunResponse,
+)
+
+router = APIRouter(
+    prefix="/api/v1/evaluation-runs",
+    tags=["Evaluation Runs"],
+)
+
+
+@router.post(
+    "/",
+    response_model=EvaluationRunResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_evaluation_run(
+    payload: EvaluationRunCreate,
+    db: Session = Depends(get_db),
+):
+    experiment = db.query(Experiment).filter(
+        Experiment.id == payload.experiment_id
+    ).first()
+
+    if not experiment:
+        raise HTTPException(
+            status_code=404,
+            detail="Experiment not found",
+        )
+
+    evaluation_run = EvaluationRun(
+        experiment_id=payload.experiment_id,
+        name=payload.name,
+        configuration=payload.configuration,
+        status="pending",
+    )
+
+    db.add(evaluation_run)
+    db.commit()
+    db.refresh(evaluation_run)
+
+    return evaluation_run
+
+
+@router.get("/", response_model=list[EvaluationRunResponse])
+def get_evaluation_runs(db: Session = Depends(get_db)):
+    return db.query(EvaluationRun).order_by(
+        EvaluationRun.created_at.desc()
+    ).all()
+
+
+@router.get("/{run_id}", response_model=EvaluationRunResponse)
+def get_evaluation_run(
+    run_id: UUID,
+    db: Session = Depends(get_db),
+):
+    evaluation_run = db.query(EvaluationRun).filter(
+        EvaluationRun.id == run_id
+    ).first()
+
+    if not evaluation_run:
+        raise HTTPException(
+            status_code=404,
+            detail="Evaluation run not found",
+        )
+
+    return evaluation_run
+
+
+@router.put("/{run_id}", response_model=EvaluationRunResponse)
+def update_evaluation_run(
+    run_id: UUID,
+    payload: EvaluationRunUpdate,
+    db: Session = Depends(get_db),
+):
+    evaluation_run = db.query(EvaluationRun).filter(
+        EvaluationRun.id == run_id
+    ).first()
+
+    if not evaluation_run:
+        raise HTTPException(
+            status_code=404,
+            detail="Evaluation run not found",
+        )
+
+    updates = payload.model_dump(exclude_unset=True)
+
+    if "status" in updates:
+        allowed_statuses = {
+            "pending",
+            "running",
+            "completed",
+            "failed",
+            "cancelled",
+        }
+
+        if updates["status"] not in allowed_statuses:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid evaluation run status",
+            )
+
+        if updates["status"] == "running" and not evaluation_run.started_at:
+            evaluation_run.started_at = datetime.now(timezone.utc)
+
+        if updates["status"] in {"completed", "failed", "cancelled"}:
+            evaluation_run.completed_at = datetime.now(timezone.utc)
+
+    for field, value in updates.items():
+        setattr(evaluation_run, field, value)
+
+    db.commit()
+    db.refresh(evaluation_run)
+
+    return evaluation_run
+
+
+@router.delete(
+    "/{run_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_evaluation_run(
+    run_id: UUID,
+    db: Session = Depends(get_db),
+):
+    evaluation_run = db.query(EvaluationRun).filter(
+        EvaluationRun.id == run_id
+    ).first()
+
+    if not evaluation_run:
+        raise HTTPException(
+            status_code=404,
+            detail="Evaluation run not found",
+        )
+
+    db.delete(evaluation_run)
+    db.commit()
+
+    return None
