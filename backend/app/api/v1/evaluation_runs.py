@@ -7,10 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import EvaluationRun, Experiment
+from app.services.evaluation_engine import execute_evaluation
 from app.schemas import (
     EvaluationRunCreate,
     EvaluationRunUpdate,
     EvaluationRunResponse,
+    EvaluationExecutionRequest,
 )
 
 router = APIRouter(
@@ -147,3 +149,75 @@ def delete_evaluation_run(
     db.commit()
 
     return None
+
+
+@router.post("/{run_id}/execute")
+def run_evaluation(
+    run_id: UUID,
+    payload: EvaluationExecutionRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        return execute_evaluation(
+            db=db,
+            run_id=run_id,
+            model_outputs=payload.model_outputs,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=500,
+            detail="Evaluation execution failed. Check backend logs.",
+        )
+from app.models import EvaluationResult, Trace
+from app.schemas import EvaluationResultResponse, EvaluationTraceResponse
+
+
+@router.get("/{run_id}/results")
+def get_evaluation_run_results(
+    run_id: UUID,
+    db: Session = Depends(get_db),
+):
+    evaluation_run = db.query(EvaluationRun).filter(
+        EvaluationRun.id == run_id
+    ).first()
+
+    if not evaluation_run:
+        raise HTTPException(
+            status_code=404,
+            detail="Evaluation run not found",
+        )
+
+    results = db.query(EvaluationResult).filter(
+        EvaluationResult.run_id == run_id
+    ).order_by(EvaluationResult.created_at.asc()).all()
+
+    traces = db.query(Trace).filter(
+        Trace.run_id == run_id
+    ).order_by(Trace.created_at.asc()).all()
+
+    return {
+        "run": {
+            "id": str(evaluation_run.id),
+            "name": evaluation_run.name,
+            "status": evaluation_run.status,
+            "started_at": evaluation_run.started_at,
+            "completed_at": evaluation_run.completed_at,
+        },
+        "metrics": [
+            EvaluationResultResponse.model_validate(item).model_dump(mode="json")
+            for item in results
+        ],
+        "traces": [
+            EvaluationTraceResponse.model_validate(item).model_dump(mode="json")
+            for item in traces
+        ],
+        "summary": {
+            "metric_count": len(results),
+            "trace_count": len(traces),
+        },
+    }

@@ -127,3 +127,31 @@ class EvaluationRunResponse(BaseModel):
     started_at: datetime | None
     completed_at: datetime | None
     created_at: datetime
+
+
+class EvaluationExecutionRequest(BaseModel):
+    model_outputs: list[str] = Field(min_length=1)
+
+class EvaluationResultResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    run_id: UUID
+    metric_name: str
+    score: float | None
+    details: dict
+    created_at: datetime
+
+
+class EvaluationTraceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    run_id: UUID
+    trace_type: str
+    input_data: dict
+    output_data: dict
+    latency_ms: float | None
+    error: str | None
+    created_at: datetime
+
