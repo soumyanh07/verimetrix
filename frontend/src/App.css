@@ -521,3 +521,68 @@ footer {
     flex-wrap: wrap;
   }
 }
+/* VERIMETRIX - RECENT EXPERIMENTS */
+.experiment-list {
+  display: flex;
+  flex-direction: column;
+  padding-top: 12px;
+}
+
+.experiment-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 4px;
+  border-bottom: 1px solid #202a3a;
+  transition: background 0.2s ease;
+}
+
+.experiment-item:hover {
+  background: rgba(120, 173, 245, 0.04);
+}
+
+.experiment-item:last-child {
+  border-bottom: none;
+}
+
+.experiment-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #1c304d;
+  color: #78adf5;
+}
+
+.experiment-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.experiment-item-info strong {
+  color: #e2eaf5;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.experiment-item-info span {
+  color: #8290a4;
+  font-size: 10px;
+}
+
+.experiment-status {
+  color: #a9cbf9;
+  background: #18273c;
+  border: 1px solid #344966;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 10px;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
