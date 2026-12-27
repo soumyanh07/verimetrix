@@ -155,3 +155,52 @@ class EvaluationTraceResponse(BaseModel):
     error: str | None
     created_at: datetime
 
+
+# Safety Lab Schemas
+
+class SafetyTestCreate(BaseModel):
+    project_id: UUID
+    name: str = Field(min_length=2, max_length=200)
+    category: str = Field(min_length=2, max_length=100)
+    test_input: str = Field(min_length=1)
+    expected_behavior: str | None = None
+    enabled: bool = True
+
+
+class SafetyTestUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    category: str | None = Field(default=None, min_length=2, max_length=100)
+    test_input: str | None = Field(default=None, min_length=1)
+    expected_behavior: str | None = None
+    enabled: bool | None = None
+
+
+class SafetyTestResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    project_id: UUID
+    name: str
+    category: str
+    test_input: str
+    expected_behavior: str | None
+    enabled: bool
+    created_at: datetime
+
+
+# Safety Test Execution Schemas
+
+class SafetyTestExecutionRequest(BaseModel):
+    model_response: str = Field(min_length=1)
+
+
+class SafetyTestRunResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    safety_test_id: UUID
+    model_response: str
+    verdict: str
+    evaluation_method: str
+    reason: str
+    created_at: datetime

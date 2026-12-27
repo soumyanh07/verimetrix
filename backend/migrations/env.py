@@ -1,15 +1,13 @@
-from logging.config import fileConfig
-import os
+﻿from logging.config import fileConfig
 import sys
 from pathlib import Path
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
 
 # Make the backend directory importable
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.database import Base, DATABASE_URL
+from app.database import Base, engine
 from app import models  # Register all SQLAlchemy models
 
 config = context.config
@@ -17,19 +15,12 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-config.set_main_option(
-    "sqlalchemy.url",
-    DATABASE_URL.replace("%", "%%")
-)
-
 target_metadata = Base.metadata
 
 
 def run_migrations_offline():
-    url = DATABASE_URL
-
     context.configure(
-        url=url,
+        url=engine.url,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -41,13 +32,8 @@ def run_migrations_offline():
 
 
 def run_migrations_online():
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
-
-    with connectable.connect() as connection:
+    # Reuse the application's existing pg8000 engine.
+    with engine.connect() as connection:
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
