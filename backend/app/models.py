@@ -194,6 +194,43 @@ class SafetyTest(Base):
         DateTime(timezone=True), default=utc_now, nullable=False
     )
 
+    runs = relationship(
+        "SafetyTestRun",
+        back_populates="safety_test",
+        cascade="all, delete-orphan",
+    )
+
+
+class SafetyTestRun(Base):
+    __tablename__ = "safety_test_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=new_uuid
+    )
+    safety_test_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("safety_tests.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    model_response: Mapped[str] = mapped_column(Text, nullable=False)
+    verdict: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="review"
+    )
+    evaluation_method: Mapped[str] = mapped_column(
+        String(100), nullable=False
+    )
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+
+    safety_test = relationship(
+        "SafetyTest",
+        back_populates="runs",
+    )
+
+
+Index("ix_safety_test_runs_test_id", SafetyTestRun.safety_test_id)
 
 class Trace(Base):
     __tablename__ = "traces"
