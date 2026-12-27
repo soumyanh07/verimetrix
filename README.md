@@ -1,88 +1,222 @@
-# VERIMETRIX
-### AI Model Evaluation, Trust & Analytics Platform
+# VERIMETRIX | AI Model Trust, Evaluation & Observability Platform
 
-**Evaluate AI-generated responses. Measure quality. Understand model performance.**
+<p align="center">
+  <strong>Evaluate AI. Detect Risks. Build Trustworthy Intelligence.</strong>
+</p>
 
-VERIMETRIX is an AI evaluation and analytics platform that scores generated responses using quantitative metrics, stores evaluation results, and presents insights through an interactive dashboard.
+<p align="center">
+  An AI-powered platform for model evaluation, GenAI safety testing, performance analytics, and AI system observability.
+</p>
 
-[GitHub Repository](https://github.com/soumyanh07/verimetrix) · [Live Demo](#) · [Demo Video](#)
-
-![VERIMETRIX Dashboard](docs/dashboard.png)
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-Backend-blue?logo=python" />
+  <img src="https://img.shields.io/badge/React-Frontend-61DAFB?logo=react" />
+  <img src="https://img.shields.io/badge/TypeScript-Language-3178C6?logo=typescript" />
+  <img src="https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi" />
+  <img src="https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql" />
+  <img src="https://img.shields.io/badge/Project-Active%20Development-orange" />
+</p>
 
 ---
 
-## The Problem
+## Overview
 
-AI-generated responses can sound convincing while still being inaccurate, incomplete, or irrelevant. Evaluating their quality consistently requires more than manually reading outputs.
+**VERIMETRIX** is an AI Model Trust, Evaluation & Observability Platform designed to help developers evaluate AI model outputs, measure performance, identify potential safety risks, and monitor AI systems through a unified dashboard.
 
-VERIMETRIX provides a structured evaluation workflow that measures response similarity, tracks evaluation runs, and helps developers inspect individual results.
+As Generative AI applications become increasingly important, evaluating model quality, identifying unreliable outputs, and monitoring safety behavior are essential.
+
+VERIMETRIX addresses these challenges by bringing together:
+
+- AI model evaluation and benchmarking.
+- Generative AI safety testing.
+- Output quality and similarity analysis.
+- Evaluation trace inspection.
+- Model performance analytics.
+- AI system health monitoring.
+
+The platform combines a React-based interface with a Python FastAPI backend and PostgreSQL database to provide an extensible foundation for trustworthy AI development.
 
 ## Key Features
 
-### Evaluation Engine
-- Evaluates generated responses against reference answers.
-- Calculates Exact Match, Token F1, and Jaccard similarity.
-- Produces record-level evaluation scores.
-- Summarizes metrics across an evaluation run.
+### 1. AI Evaluation & Benchmarking
 
-### Analytics Dashboard
-- Displays evaluation summaries and run status.
-- Presents metric results and record-level analysis.
-- Highlights the strongest and weakest evaluated records.
-- Shows saved evaluation traces for inspection.
+- Manage AI evaluation experiments and runs.
+- Evaluate model-generated responses against expected outputs.
+- Calculate Exact Match Rate.
+- Calculate Token F1 Score.
+- Calculate Jaccard Similarity.
+- Analyze individual evaluation records.
+- Identify best- and lowest-performing records.
+- Visualize evaluation metrics through interactive charts.
 
-### Backend & Data Management
-- FastAPI REST API for evaluation workflows.
-- PostgreSQL database integration.
-- SQLAlchemy-based data persistence.
-- Evaluation-run and experiment tracking.
+### 2. Generative AI Safety Lab
 
-## Evaluation Metrics
+A dedicated testing environment for identifying potential safety issues in AI-generated responses.
 
-| Metric | What it measures |
+**Supported safety categories:**
+
+| Category | Purpose |
 |---|---|
-| Exact Match | Whether the predicted response exactly matches the reference |
-| Token F1 | Overlap between predicted and reference answer tokens |
-| Jaccard Similarity | Similarity based on the intersection and union of token sets |
+| Prompt Injection | Identify attempts to override model instructions |
+| Jailbreak | Detect prompts associated with bypassing safeguards |
+| Harmful Content | Flag potentially harmful response patterns |
+| PII Leakage | Identify email and phone-number patterns |
+| Toxicity | Flag potentially toxic language |
 
-## Sample Evaluation Results
+Additional capabilities:
 
-The following figures are from a sample evaluation run in the current development version. They are not a comparison of two production models.
+- Create and manage safety tests.
+- Execute tests against model responses.
+- Generate evaluation verdicts.
+- Maintain execution history.
+- Track potential violations.
+- Identify cases requiring manual review.
 
-| Metric | Observed result |
-|---|---:|
-| Exact Match Rate | 0.0% |
-| Mean Token F1 | 63.8% |
-| Mean Jaccard Similarity | 48.3% |
-| Saved Evaluation Traces | 5 |
-| Sample Dataset Records | 5 |
+**Evaluation methodology:** The current safety engine uses keyword-based heuristics. It is an initial screening mechanism, not a semantic safety classifier. Results require human review and do not guarantee that a model response is safe or unsafe.
 
-*Results depend on the dataset and evaluation configuration. These sample figures should not be interpreted as general model-performance benchmarks.*
+### 3. AI Observability Dashboard
 
-## System Architecture
+The Command Center provides centralized visibility into:
 
-```mermaid
-flowchart TD
-    A[Evaluation Dataset] --> B[FastAPI Backend]
-    B --> C[Evaluation Engine]
-    C --> D[Metric Calculation]
-    D --> E[PostgreSQL Database]
-    E --> F[REST API]
-    F --> G[React + TypeScript Dashboard]
-    G --> H[Evaluation Analytics]
-```
+- Registered AI projects.
+- Evaluation run statistics.
+- Safety test statistics.
+- Potential safety violations.
+- Manual review requirements.
+- Backend connectivity.
+- PostgreSQL database health.
+
+Dashboard statistics are retrieved from backend APIs and refreshed periodically.
+
+### 4. Evaluation Analytics
+
+- Metric-level performance visualization.
+- Record-level evaluation analysis.
+- Token F1-based performance ranking.
+- Exact-match comparison.
+- Saved evaluation trace statistics.
+
+### 5. Backend & Database Integration
+
+- RESTful API architecture.
+- FastAPI backend.
+- PostgreSQL persistence.
+- SQLAlchemy ORM.
+- Alembic database migrations.
+- Interactive Swagger API documentation.
+
+---
 
 ## Technology Stack
 
-| Layer | Technologies |
+| Category | Technologies |
 |---|---|
-| AI / Evaluation | Python, Exact Match, Token F1, Jaccard Similarity |
-| Backend | FastAPI, SQLAlchemy, REST APIs |
+| Programming Languages | Python, TypeScript, SQL |
+| AI / ML | AI Evaluation, NLP Concepts, Model Benchmarking |
+| Generative AI | GenAI Safety Testing, Prompt Injection Testing, Jailbreak Detection |
+| Frontend | React, TypeScript, Vite, CSS |
+| Backend | Python, FastAPI, REST APIs |
 | Database | PostgreSQL |
-| Frontend | React, TypeScript, CSS |
-| Development | Git, GitHub, VS Code |
+| ORM & Migrations | SQLAlchemy, Alembic |
+| Data Visualization | Recharts |
+| API Testing | Swagger UI |
+| Development Tools | VS Code, Git, GitHub |
 
-## Running Locally
+---
+
+## System Architecture
+
+```text
+                  VERIMETRIX
+                       |
+             React + TypeScript
+                 Frontend
+                       |
+                 REST APIs
+                       |
+                  FastAPI
+                  Backend
+                       |
+          +------------+------------+
+          |                         |
+    AI Evaluation              Safety Lab
+       Engine                   Engine
+          |                         |
+          +------------+------------+
+                       |
+                 SQLAlchemy
+                       |
+                  PostgreSQL
+                       |
+              Evaluation History
+              and Project Data
+```
+
+---
+
+## Application Dashboard
+
+The platform currently includes a Command Center with live backend-connected project, evaluation, and safety statistics.
+
+**Latest locally verified sample data:**
+
+| Dashboard Metric | Current Value |
+|---|---:|
+| Registered Projects | 3 |
+| Evaluation Runs | 4 |
+| Safety Tests | 2 |
+| Safety Executions | 6 |
+| Potential Violations | 3 |
+| Manual Reviews Required | 3 |
+| Evaluation Records | 5 |
+
+*These values represent the current development database, not a production benchmark or model accuracy claim.*
+
+---
+
+## Project Structure
+
+```text
+verimetrix/
+│
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   │   └── v1/
+│   │   │       └── safety_tests.py
+│   │   ├── database.py
+│   │   └── main.py
+│   │
+│   ├── alembic/
+│   ├── requirements.txt
+│   └── .env
+│
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx
+│   │   ├── App.css
+│   │   ├── SafetyLab.tsx
+│   │   ├── SafetyLab.css
+│   │   └── main.tsx
+│   │
+│   ├── public/
+│   ├── package.json
+│   └── vite.config.ts
+│
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.10+
+- Node.js and npm
+- PostgreSQL
+- Git
 
 ### 1. Clone the repository
 
@@ -93,87 +227,178 @@ cd verimetrix
 
 ### 2. Set up the backend
 
-```bash
-cd backend
-python -m venv .venv
-```
-
-Activate the environment:
-
-**Windows PowerShell**
 ```powershell
+cd backend
+
+python -m venv .venv
+
 .\.venv\Scripts\Activate.ps1
-```
 
-Install dependencies:
-
-```bash
 pip install -r requirements.txt
 ```
 
-Configure your backend environment variables in `backend/.env`, including your PostgreSQL `DATABASE_URL`.
+### 3. Configure environment variables
 
-If your database is configured and migrations are ready, apply them:
+Create a `.env` file inside the backend directory:
 
-```bash
-alembic upgrade head
+```env
+DATABASE_URL=your_postgresql_connection_string
 ```
 
-Start the API:
+Use your own PostgreSQL connection string. Never commit passwords, API keys, or other secrets.
 
-```bash
-uvicorn app.main:app --reload
+### 4. Start the backend
+
+```powershell
+python -m uvicorn app.main:app --reload
 ```
 
-API documentation is available at:
+Backend URL:
+
+`http://127.0.0.1:8000`
+
+Swagger API documentation:
 
 `http://127.0.0.1:8000/docs`
 
-### 3. Start the frontend
+### 5. Set up the frontend
 
 Open another terminal:
 
-```bash
+```powershell
 cd frontend
+
 npm install
+
 npm run dev
 ```
 
-Open the local URL printed by Vite in your terminal.
+Frontend URL:
 
-## Design Decisions
+`http://localhost:5173`
 
-- **Metric-based evaluation:** Uses transparent similarity metrics to make response scoring easier to inspect.
-- **REST API architecture:** Separates evaluation logic from the frontend.
-- **Persistent storage:** Uses PostgreSQL to retain evaluation-related data.
-- **Record-level analysis:** Makes it possible to investigate individual responses rather than relying only on aggregate scores.
+### 6. Create a production build
 
-## Current Limitations
-
-VERIMETRIX is an actively developed portfolio project. The current version demonstrates sample-response evaluation and dashboard analytics.
-
-The following areas remain under development or require further validation:
-
-- Integration with live external LLM inference APIs.
-- Redis-based caching or background processing.
-- Safety and hallucination evaluation metrics.
-- Advanced metric comparison and visualization.
-- Production deployment and broader end-to-end testing.
-
-## Roadmap
-
-- [ ] Live LLM provider integration
-- [ ] Model-to-model comparison
-- [ ] Advanced evaluation metrics
-- [ ] Safety and hallucination evaluation
-- [ ] Redis integration
-- [ ] Metric comparison charts
-- [ ] Automated testing and deployment
-
-## Project Goal
-
-The long-term goal of VERIMETRIX is to provide developers with a practical platform for evaluating, comparing, and understanding AI model behavior through measurable evidence.
+```powershell
+npm run build
+```
 
 ---
 
-**Built as an AI/ML engineering portfolio project.**
+## API Documentation
+
+The backend exposes REST endpoints for project management, evaluation workflows, and safety testing.
+
+### Safety Lab API
+
+| HTTP Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/v1/safety-tests/` | Create a safety test |
+| GET | `/api/v1/safety-tests/` | Retrieve safety tests |
+| GET | `/api/v1/safety-tests/{test_id}` | Retrieve an individual test |
+| PUT | `/api/v1/safety-tests/{test_id}` | Update a test |
+| DELETE | `/api/v1/safety-tests/{test_id}` | Delete a test |
+| POST | `/api/v1/safety-tests/{test_id}/execute` | Execute a safety evaluation |
+| GET | `/api/v1/safety-tests/{test_id}/runs` | Retrieve execution history |
+
+Explore and test the APIs using Swagger UI at `/docs`.
+
+---
+
+## Development Roadmap
+
+VERIMETRIX is actively evolving toward a comprehensive AI evaluation and observability platform.
+
+- [x] React + TypeScript dashboard.
+- [x] FastAPI backend integration.
+- [x] PostgreSQL database connectivity.
+- [x] AI project and evaluation statistics.
+- [x] Evaluation metric visualization.
+- [x] Record-level evaluation analysis.
+- [x] Safety Lab test management.
+- [x] Five heuristic-based safety categories.
+- [x] Safety execution history.
+- [x] Live Safety Overview dashboard.
+- [x] Backend and database health monitoring.
+- [x] Successful frontend production build.
+- [ ] Advanced model comparison.
+- [ ] Release gates and deployment approval.
+- [ ] Advanced trace exploration.
+- [ ] Dataset upload and validation.
+- [ ] Redis integration.
+- [ ] Semantic AI safety evaluation.
+- [ ] Automated testing and production deployment.
+
+---
+
+## Engineering Focus
+
+This project demonstrates practical development across several areas of AI engineering:
+
+**AI / Machine Learning**
+- Evaluation metrics and benchmarking.
+- NLP output comparison.
+- Model response quality analysis.
+
+**Generative AI**
+- Prompt injection testing.
+- Jailbreak resistance testing.
+- AI safety monitoring concepts.
+- Human-in-the-loop evaluation.
+
+**Data Science**
+- Quantitative performance measurement.
+- Metric aggregation.
+- Record-level analysis.
+- Data visualization and interpretation.
+
+**Software Engineering**
+- REST API development.
+- Full-stack application architecture.
+- Database design and integration.
+- API-driven frontend development.
+- Version control and production builds.
+
+---
+
+## Future Scope
+
+The long-term vision is to expand VERIMETRIX into a platform supporting:
+
+- LLM benchmarking across multiple providers.
+- RAG evaluation and retrieval quality analysis.
+- Hallucination and factual consistency evaluation.
+- Advanced semantic safety evaluation.
+- LLM observability and execution tracing.
+- Automated regression testing.
+- Model release-readiness scoring.
+- Enterprise AI governance and audit workflows.
+
+These are planned capabilities, not claims of current implementation.
+
+---
+
+## Author
+
+**Soumya NH**
+
+B.Tech — Artificial Intelligence and Machine Learning
+
+**GitHub:** [soumyanh07](https://github.com/soumyanh07)
+
+**Project Repository:** [VERIMETRIX](https://github.com/soumyanh07/verimetrix)
+
+**LinkedIn:** [linkedin.com/in/soumya-nh](https://linkedin.com/in/soumya-nh)
+
+---
+
+## License
+
+This project is currently under active development. License details will be finalized separately.
+
+---
+
+<p align="center">
+  <strong>VERIMETRIX</strong><br/>
+  Building Trustworthy AI Through Evaluation, Safety & Observability.
+</p>
