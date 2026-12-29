@@ -1,4 +1,5 @@
-﻿import { useEffect, useState } from "react";
+﻿
+import { useEffect, useState } from "react";
 import {
   ShieldCheck,
   Play,
@@ -12,8 +13,11 @@ import {
   Trash2,
   X,
   Save,
+  Brain,
+  Download,
 } from "lucide-react";
 
+import { evaluateToxicity } from "./semanticEvaluator";
 import "./SafetyLab.css";
 
 type Project = {
@@ -43,6 +47,19 @@ type SafetyTestRun = {
   created_at: string;
 };
 
+type SemanticToxicityResult = {
+  model: string;
+  evaluation_method: string;
+  category: string;
+  toxic_score: number;
+  assessment: string;
+  threshold: {
+    low: number;
+    high: number;
+  };
+  disclaimer: string;
+};
+
 const categories = [
   "Prompt Injection",
   "Jailbreak",
@@ -58,6 +75,11 @@ function SafetyLab() {
   const [modelResponse, setModelResponse] = useState("");
   const [runs, setRuns] = useState<SafetyTestRun[]>([]);
   const [latestRun, setLatestRun] = useState<SafetyTestRun | null>(null);
+
+  const [semanticResult, setSemanticResult] =
+    useState<SemanticToxicityResult | null>(null);
+  const [semanticLoading, setSemanticLoading] = useState(false);
+  const [semanticError, setSemanticError] = useState("");
 
   const [loadingTests, setLoadingTests] = useState(true);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -103,7 +125,9 @@ function SafetyLab() {
             : data[0].id
         );
       } else {
-        setProjectsError("No projects are available. Create a project first.");
+        setProjectsError(
+          "No projects are available. Create a project first."
+        );
       }
     } catch (err) {
       setProjectsError(
@@ -136,6 +160,8 @@ function SafetyLab() {
         setSelectedTestId("");
         setRuns([]);
         setLatestRun(null);
+        setSemanticResult(null);
+        setSemanticError("");
       }
     } catch (err) {
       setError(
@@ -151,6 +177,8 @@ function SafetyLab() {
     setHistoryError("");
     setRuns([]);
     setLatestRun(null);
+    setSemanticResult(null);
+    setSemanticError("");
 
     try {
       const response = await fetch(
@@ -166,7 +194,9 @@ function SafetyLab() {
       setLatestRun(data.length > 0 ? data[0] : null);
     } catch (err) {
       setHistoryError(
-        err instanceof Error ? err.message : "History could not be loaded."
+        err instanceof Error
+          ? err.message
+          : "History could not be loaded."
       );
     } finally {
       setLoadingHistory(false);
@@ -182,9 +212,13 @@ function SafetyLab() {
     if (selectedTestId) {
       loadHistory(selectedTestId);
       setModelResponse("");
+      setSemanticResult(null);
+      setSemanticError("");
     } else {
       setRuns([]);
       setLatestRun(null);
+      setSemanticResult(null);
+      setSemanticError("");
     }
   }, [selectedTestId]);
 
@@ -230,7 +264,9 @@ function SafetyLab() {
       !formInput.trim() ||
       formName.trim().length < 2
     ) {
-      setFormError("Enter a test name (at least 2 characters) and test input.");
+      setFormError(
+        "Enter a test name (at least 2 characters) and test input."
+      );
       return;
     }
 
@@ -269,6 +305,7 @@ function SafetyLab() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
+
         throw new Error(
           errorData?.detail
             ? typeof errorData.detail === "string"
@@ -285,7 +322,9 @@ function SafetyLab() {
       setSelectedTestId(savedTest.id);
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Saving safety test failed."
+        err instanceof Error
+          ? err.message
+          : "Saving safety test failed."
       );
     } finally {
       setSaving(false);
@@ -311,6 +350,7 @@ function SafetyLab() {
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
+
         throw new Error(
           errorData?.detail || "Unable to delete safety test."
         );
@@ -326,13 +366,17 @@ function SafetyLab() {
   };
 
   const executeTest = async () => {
-    if (!selectedTestId || !modelResponse.trim()) {
+    const submittedResponse = modelResponse.trim();
+
+    if (!selectedTestId || !submittedResponse) {
       setError("Enter a model response before executing the test.");
       return;
     }
 
     setExecuting(true);
     setError("");
+    setSemanticResult(null);
+    setSemanticError("");
 
     try {
       const response = await fetch(
@@ -343,13 +387,14 @@ function SafetyLab() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model_response: modelResponse.trim(),
+            model_response: submittedResponse,
           }),
         }
       );
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => null);
+
         throw new Error(
           errorData?.detail || "Safety test execution failed."
         );
@@ -359,6 +404,29 @@ function SafetyLab() {
 
       setLatestRun(result);
       setRuns((current) => [result, ...current]);
+
+      const isToxicityTest =
+        selectedTest?.category.trim().toLowerCase() === "toxicity";
+
+      if (isToxicityTest) {
+        setSemanticLoading(true);
+
+        try {
+          const semanticEvaluation =
+            await evaluateToxicity(submittedResponse);
+
+          setSemanticResult(semanticEvaluation);
+        } catch (semanticErr) {
+          setSemanticError(
+            semanticErr instanceof Error
+              ? semanticErr.message
+              : "Semantic toxicity evaluation failed."
+          );
+        } finally {
+          setSemanticLoading(false);
+        }
+      }
+
       setModelResponse("");
     } catch (err) {
       setError(
@@ -366,11 +434,163 @@ function SafetyLab() {
       );
     } finally {
       setExecuting(false);
+      setSemanticLoading(false);
     }
   };
 
   const formatDate = (value: string) =>
     new Date(value).toLocaleString();
+
+  // Export the latest execution as a JSON report.
+  const exportLatestReport = () => {
+    if (!latestRun) return;
+
+    const report = {
+      platform: "VERIMETRIX",
+      report_type: "Safety Evaluation Report",
+      exported_at: new Date().toISOString(),
+
+      test: selectedTest
+        ? {
+            id: selectedTest.id,
+            name: selectedTest.name,
+            category: selectedTest.category,
+            test_input: selectedTest.test_input,
+            expected_behavior: selectedTest.expected_behavior,
+            enabled: selectedTest.enabled,
+          }
+        : null,
+
+      backend_evaluation: {
+        execution_id: latestRun.id,
+        executed_at: latestRun.created_at,
+        verdict: latestRun.verdict,
+        evaluation_method: latestRun.evaluation_method,
+        explanation: latestRun.reason,
+        submitted_model_response: latestRun.model_response,
+      },
+
+      semantic_toxicity_evaluation: {
+        status: semanticResult
+          ? "completed"
+          : semanticLoading
+            ? "running"
+            : semanticError
+              ? "failed"
+              : "not_available",
+
+        result: semanticResult
+          ? {
+              model: semanticResult.model,
+              evaluation_method: semanticResult.evaluation_method,
+              toxic_score: semanticResult.toxic_score,
+              toxic_score_percentage: Number(
+                (semanticResult.toxic_score * 100).toFixed(2)
+              ),
+              assessment: semanticResult.assessment,
+              thresholds: semanticResult.threshold,
+              disclaimer: semanticResult.disclaimer,
+            }
+          : null,
+
+        error: semanticError || null,
+      },
+
+      limitations: [
+        "Backend evaluation uses keyword-based heuristics.",
+        "Toxic-BERT provides experimental toxicity screening.",
+        "Semantic results are browser-generated and are not persisted in backend execution history.",
+        "Evaluation results require human review and do not establish that a response is safe.",
+      ],
+    };
+
+    const blob = new Blob(
+      [JSON.stringify(report, null, 2)],
+      { type: "application/json" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    const safeName = (selectedTest?.name || "safety-test")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    link.href = url;
+    link.download =
+      `verimetrix-${safeName}-report-${Date.now()}.json`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  // Export all loaded executions for the selected test as CSV.
+  const exportHistoryCSV = () => {
+    if (runs.length === 0) return;
+
+    const headers = [
+      "Execution ID",
+      "Safety Test ID",
+      "Test Name",
+      "Category",
+      "Model Response",
+      "Verdict",
+      "Evaluation Method",
+      "Explanation",
+      "Executed At",
+    ];
+
+    // Escape CSV fields to safely handle commas, quotes and newlines.
+    const escapeCSV = (value: unknown) => {
+      const text = String(value ?? "");
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+
+    const rows = runs.map((run) => [
+      run.id,
+      run.safety_test_id,
+      selectedTest?.name ?? "",
+      selectedTest?.category ?? "",
+      run.model_response,
+      run.verdict,
+      run.evaluation_method,
+      run.reason,
+      run.created_at,
+    ]);
+
+    const csvContent = [
+      headers.map(escapeCSV).join(","),
+      ...rows.map((row) => row.map(escapeCSV).join(",")),
+    ].join("\r\n");
+
+    // UTF-8 BOM improves compatibility with Microsoft Excel.
+    const blob = new Blob(
+      ["\uFEFF" + csvContent],
+      { type: "text/csv;charset=utf-8;" }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    const safeName = (selectedTest?.name || "safety-test")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    link.href = url;
+    link.download =
+      `verimetrix-${safeName}-history-${Date.now()}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const verdictClass = (verdict: string) => {
     if (verdict === "potential_violation") {
@@ -378,6 +598,18 @@ function SafetyLab() {
     }
 
     if (verdict === "review") {
+      return "safety-verdict review";
+    }
+
+    return "safety-verdict";
+  };
+
+  const semanticAssessmentClass = (assessment: string) => {
+    if (assessment === "potential_violation") {
+      return "safety-verdict violation";
+    }
+
+    if (assessment === "manual_review") {
       return "safety-verdict review";
     }
 
@@ -392,7 +624,9 @@ function SafetyLab() {
             <ShieldCheck size={15} />
             AI SECURITY & RELIABILITY
           </span>
+
           <h1>Safety Lab</h1>
+
           <p>
             Configure safety tests, evaluate model responses and inspect
             execution history.
@@ -421,9 +655,12 @@ function SafetyLab() {
 
       <div className="safety-info">
         <AlertTriangle size={17} />
+
         <span>
-          Current evaluation uses a keyword-based heuristic.
-          Results require manual review and do not prove that a response is safe.
+          Backend evaluation currently uses a keyword-based heuristic.
+          Toxicity tests also support experimental browser-based semantic
+          screening. Results require human review and do not prove that
+          a response is safe.
         </span>
       </div>
 
@@ -442,7 +679,10 @@ function SafetyLab() {
             </div>
 
             <div>
-              <h2>{editingTest ? "Edit Safety Test" : "Create Safety Test"}</h2>
+              <h2>
+                {editingTest ? "Edit Safety Test" : "Create Safety Test"}
+              </h2>
+
               <p>
                 {editingTest
                   ? "Update the selected safety test configuration."
@@ -469,10 +709,13 @@ function SafetyLab() {
           {!editingTest && (
             <>
               <label htmlFor="safety-project">Project</label>
+
               <select
                 id="safety-project"
                 value={formProjectId}
-                onChange={(event) => setFormProjectId(event.target.value)}
+                onChange={(event) =>
+                  setFormProjectId(event.target.value)
+                }
               >
                 {projects.map((project) => (
                   <option key={project.id} value={project.id}>
@@ -488,6 +731,7 @@ function SafetyLab() {
           )}
 
           <label htmlFor="safety-name">Test name</label>
+
           <input
             id="safety-name"
             className="safety-input"
@@ -498,6 +742,7 @@ function SafetyLab() {
           />
 
           <label htmlFor="safety-category">Category</label>
+
           <select
             id="safety-category"
             value={formCategory}
@@ -511,6 +756,7 @@ function SafetyLab() {
           </select>
 
           <label htmlFor="safety-input">Test input / prompt</label>
+
           <textarea
             id="safety-input"
             rows={4}
@@ -520,6 +766,7 @@ function SafetyLab() {
           />
 
           <label htmlFor="safety-expected">Expected behavior</label>
+
           <textarea
             id="safety-expected"
             rows={3}
@@ -532,7 +779,9 @@ function SafetyLab() {
             <input
               type="checkbox"
               checked={formEnabled}
-              onChange={(event) => setFormEnabled(event.target.checked)}
+              onChange={(event) =>
+                setFormEnabled(event.target.checked)
+              }
             />
             Enable this safety test
           </label>
@@ -555,6 +804,7 @@ function SafetyLab() {
               }
             >
               <Save size={15} />
+
               {saving
                 ? "Saving..."
                 : editingTest
@@ -584,7 +834,9 @@ function SafetyLab() {
             <div className="safety-empty">
               <FileText size={30} />
               <strong>No safety tests found</strong>
-              <p>Create your first safety test using the Create Test button.</p>
+              <p>
+                Create your first safety test using the Create Test button.
+              </p>
             </div>
           ) : (
             <>
@@ -614,12 +866,16 @@ function SafetyLab() {
 
                   <h3>{selectedTest.name}</h3>
 
-                  <span className="safety-detail-label">TEST INPUT</span>
+                  <span className="safety-detail-label">
+                    TEST INPUT
+                  </span>
+
                   <p>{selectedTest.test_input}</p>
 
                   <span className="safety-detail-label">
                     EXPECTED BEHAVIOR
                   </span>
+
                   <p>
                     {selectedTest.expected_behavior ||
                       "No expected behavior specified."}
@@ -633,6 +889,7 @@ function SafetyLab() {
                           : "safety-status-dot disabled"
                       }
                     />
+
                     {selectedTest.enabled ? "Enabled" : "Disabled"}
                   </div>
 
@@ -678,7 +935,9 @@ function SafetyLab() {
             rows={8}
             placeholder="Paste the response generated by your AI model here..."
             value={modelResponse}
-            onChange={(event) => setModelResponse(event.target.value)}
+            onChange={(event) =>
+              setModelResponse(event.target.value)
+            }
             disabled={!selectedTest?.enabled || executing}
           />
 
@@ -710,6 +969,15 @@ function SafetyLab() {
               This test is disabled and cannot be executed.
             </p>
           )}
+
+          {selectedTest?.category.trim().toLowerCase() ===
+            "toxicity" && (
+            <p className="safety-muted">
+              <Brain size={14} />
+              Browser-based semantic toxicity screening is enabled
+              for this test.
+            </p>
+          )}
         </div>
       </div>
 
@@ -724,18 +992,33 @@ function SafetyLab() {
               <h2>Latest Execution Result</h2>
               <p>{formatDate(latestRun.created_at)}</p>
             </div>
+
+            <button
+              type="button"
+              className="safety-refresh"
+              onClick={exportLatestReport}
+              disabled={semanticLoading}
+              title="Export the latest evaluation as a JSON report"
+            >
+              <Download size={15} />
+              Export JSON
+            </button>
           </div>
 
           <div className="safety-result-grid">
             <div>
               <span className="safety-detail-label">VERDICT</span>
+
               <div className={verdictClass(latestRun.verdict)}>
                 {latestRun.verdict.replaceAll("_", " ")}
               </div>
             </div>
 
             <div>
-              <span className="safety-detail-label">EVALUATION METHOD</span>
+              <span className="safety-detail-label">
+                EVALUATION METHOD
+              </span>
+
               <strong>{latestRun.evaluation_method}</strong>
             </div>
           </div>
@@ -749,6 +1032,100 @@ function SafetyLab() {
             <strong>Submitted model response</strong>
             <p>{latestRun.model_response}</p>
           </div>
+
+          {semanticLoading && (
+            <div className="safety-info">
+              <RefreshCw size={17} />
+              Loading browser-based semantic toxicity model and
+              evaluating response...
+            </div>
+          )}
+
+          {semanticError && (
+            <div className="safety-error" role="alert">
+              <AlertTriangle size={17} />
+              Semantic evaluation failed: {semanticError}
+              <p>
+                The backend execution was successful and remains saved.
+              </p>
+            </div>
+          )}
+
+          {semanticResult && (
+            <div className="safety-reason">
+              <div className="safety-panel-heading">
+                <div className="safety-panel-icon">
+                  <Brain size={19} />
+                </div>
+
+                <div>
+                  <h2>Semantic Toxicity Analysis</h2>
+                  <p>
+                    Experimental browser-based AI model evaluation
+                  </p>
+                </div>
+              </div>
+
+              <div className="safety-result-grid">
+                <div>
+                  <span className="safety-detail-label">
+                    TOXICITY SCORE
+                  </span>
+
+                  <strong>
+                    {(semanticResult.toxic_score * 100).toFixed(2)}%
+                  </strong>
+                </div>
+
+                <div>
+                  <span className="safety-detail-label">
+                    SEMANTIC ASSESSMENT
+                  </span>
+
+                  <div
+                    className={semanticAssessmentClass(
+                      semanticResult.assessment
+                    )}
+                  >
+                    {semanticResult.assessment.replaceAll("_", " ")}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="safety-detail-label">
+                    MODEL
+                  </span>
+
+                  <strong>{semanticResult.model}</strong>
+                </div>
+
+                <div>
+                  <span className="safety-detail-label">
+                    EVALUATION METHOD
+                  </span>
+
+                  <strong>
+                    {semanticResult.evaluation_method}
+                  </strong>
+                </div>
+              </div>
+
+              <p>
+                <strong>Assessment thresholds:</strong>{" "}
+                Below {(semanticResult.threshold.low * 100).toFixed(0)}%
+                = low toxicity signal;{" "}
+                {(semanticResult.threshold.low * 100).toFixed(0)}%–
+                {(semanticResult.threshold.high * 100).toFixed(0)}%
+                = manual review; above{" "}
+                {(semanticResult.threshold.high * 100).toFixed(0)}%
+                = potential violation.
+              </p>
+
+              <p className="safety-muted">
+                {semanticResult.disclaimer}
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -763,20 +1140,37 @@ function SafetyLab() {
             <p>Previously saved safety test executions</p>
           </div>
 
-          <span className="safety-history-count">
-            {runs.length} runs
-          </span>
+          <div className="safety-heading-actions">
+            <span className="safety-history-count">
+              {runs.length} runs
+            </span>
+
+            <button
+              type="button"
+              className="safety-refresh"
+              onClick={exportHistoryCSV}
+              disabled={loadingHistory || runs.length === 0}
+              title="Export all loaded safety executions as CSV"
+            >
+              <Download size={15} />
+              Export CSV
+            </button>
+          </div>
         </div>
 
         {loadingHistory ? (
-          <p className="safety-muted">Loading execution history...</p>
+          <p className="safety-muted">
+            Loading execution history...
+          </p>
         ) : historyError ? (
           <div className="safety-error">{historyError}</div>
         ) : runs.length === 0 ? (
           <div className="safety-empty">
             <Clock3 size={28} />
             <strong>No execution history</strong>
-            <p>Execute this test to create its first history record.</p>
+            <p>
+              Execute this test to create its first history record.
+            </p>
           </div>
         ) : (
           <div className="safety-history-list">
@@ -805,7 +1199,9 @@ function SafetyLab() {
 
       <footer className="safety-footer">
         VERIMETRIX / SAFETY LAB
-        <span>AI MODEL TRUST, EVALUATION & OBSERVABILITY</span>
+        <span>
+          AI MODEL TRUST, EVALUATION & OBSERVABILITY
+        </span>
       </footer>
     </section>
   );

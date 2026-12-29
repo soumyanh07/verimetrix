@@ -1,4 +1,4 @@
-
+﻿
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -16,6 +16,7 @@ from app.api.v1.datasets import router as datasets_router
 from app.api.v1.experiments import router as experiments_router
 from app.api.v1.evaluation_runs import router as evaluation_runs_router
 from app.api.v1.safety_tests import router as safety_tests_router
+from app.api.v1.analytics import router as analytics_router
 from app.api.projects import router as projects_router
 
 
@@ -145,4 +146,6 @@ app.include_router(datasets_router)
 app.include_router(experiments_router)
 app.include_router(evaluation_runs_router)
 app.include_router(safety_tests_router)
+app.include_router(analytics_router)
 app.include_router(projects_router)
+
