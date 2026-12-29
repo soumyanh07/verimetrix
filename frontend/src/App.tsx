@@ -25,7 +25,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
+import Experiments from "./Experiments";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -561,7 +561,9 @@ function App() {
         </header>
 
         {/* PAGE CONTENT */}
-        {activePage === "Safety Lab" ? (
+        {activePage === "Experiments" ? (
+          <Experiments />
+        ) : activePage === "Safety Lab" ? (
           <SafetyLab />
         ) : activePage === "Command Center" ? (
           <section className="content">
