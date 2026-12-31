@@ -1,4 +1,11 @@
 ﻿
+import ModelComparison from "./ModelComparison";
+import Datasets from "./Datasets";
+import TraceExplorer from "./TraceExplorer";
+import Experiments from "./Experiments";
+import SafetyLab from "./SafetyLab";
+import ReleaseGates from "./ReleaseGates";
+
 import {
   Activity,
   ShieldCheck,
@@ -25,12 +32,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import Experiments from "./Experiments";
+
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import "./App.css";
-import SafetyLab from "./SafetyLab";
 
 type Experiment = {
   id: string;
@@ -565,6 +571,14 @@ function App() {
           <Experiments />
         ) : activePage === "Safety Lab" ? (
           <SafetyLab />
+        ) : activePage === "Model Comparison" ? (
+          <ModelComparison />
+        ) : activePage === "Datasets" ? (
+          <Datasets />
+        ) : activePage === "Trace Explorer" ? (
+          <TraceExplorer />
+        ) : activePage === "Release Gates" ? (
+          <ReleaseGates />
         ) : activePage === "Command Center" ? (
           <section className="content">
             {/* WELCOME */}

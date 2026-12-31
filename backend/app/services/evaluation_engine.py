@@ -1,6 +1,8 @@
-﻿import re
+﻿
+import re
 from datetime import datetime, timezone
 from uuid import UUID
+from collections import Counter
 
 from sqlalchemy.orm import Session
 
@@ -13,21 +15,20 @@ from app.models import (
     Trace,
 )
 
+from app.services.gemini_embedding_service import generate_embeddings
+
+
 
 def normalize_text(text: str) -> str:
-    """Normalize text for transparent lexical comparison."""
     return " ".join(re.findall(r"\w+", text.lower()))
 
 
 def calculate_token_f1(reference: str, prediction: str) -> float:
-    """Calculate token-level F1 using word overlap."""
     reference_tokens = normalize_text(reference).split()
     prediction_tokens = normalize_text(prediction).split()
 
     if not reference_tokens or not prediction_tokens:
         return 0.0
-
-    from collections import Counter
 
     common = Counter(reference_tokens) & Counter(prediction_tokens)
     overlap = sum(common.values())
@@ -41,9 +42,7 @@ def calculate_token_f1(reference: str, prediction: str) -> float:
     return 2 * precision * recall / (precision + recall)
 
 
-
 def calculate_jaccard_similarity(reference: str, prediction: str) -> float:
-    """Calculate unique-token Jaccard similarity using pure Python."""
     reference_tokens = set(normalize_text(reference).split())
     prediction_tokens = set(normalize_text(prediction).split())
 
@@ -53,18 +52,40 @@ def calculate_jaccard_similarity(reference: str, prediction: str) -> float:
     if not reference_tokens or not prediction_tokens:
         return 0.0
 
-    intersection = reference_tokens.intersection(prediction_tokens)
-    union = reference_tokens.union(prediction_tokens)
+    return len(reference_tokens & prediction_tokens) / len(
+        reference_tokens | prediction_tokens
+    )
 
-    return len(intersection) / len(union)
+
+def calculate_cosine_similarity(
+    vector_a: list[float],
+    vector_b: list[float],
+) -> float:
+    if not vector_a or not vector_b:
+        raise ValueError("Embedding vectors cannot be empty.")
+
+    if len(vector_a) != len(vector_b):
+        raise ValueError("Embedding dimensions must match.")
+
+    dot_product = sum(a * b for a, b in zip(vector_a, vector_b))
+    magnitude_a = sum(a * a for a in vector_a) ** 0.5
+    magnitude_b = sum(b * b for b in vector_b) ** 0.5
+
+    if magnitude_a == 0 or magnitude_b == 0:
+        raise ValueError("Embedding vector magnitude cannot be zero.")
+
+    return max(
+        -1.0,
+        min(1.0, dot_product / (magnitude_a * magnitude_b)),
+    )
 
 
 def execute_evaluation(
     db: Session,
     run_id: UUID,
     model_outputs: list[str],
+    generation_latencies_ms: list[float] | None = None,
 ) -> dict:
-    """Evaluate supplied model outputs and persist results and traces."""
 
     run = db.query(EvaluationRun).filter(
         EvaluationRun.id == run_id
@@ -73,7 +94,7 @@ def execute_evaluation(
     if not run:
         raise ValueError("Evaluation run not found.")
 
-    if run.status in {"running", "completed"}:
+    if run.status in {"running", "completed", "cancelled"}:
         raise ValueError(
             f"Cannot execute a run with status '{run.status}'."
         )
@@ -86,6 +107,7 @@ def execute_evaluation(
         raise ValueError("Experiment not found.")
 
     configuration = experiment.configuration or {}
+
     dataset_id = configuration.get("dataset_id")
     model_id = configuration.get("model_id")
 
@@ -100,6 +122,7 @@ def execute_evaluation(
         raise ValueError("Configured dataset not found.")
 
     model = None
+
     if model_id:
         model = db.query(AIModel).filter(
             AIModel.id == UUID(str(model_id))
@@ -111,13 +134,12 @@ def execute_evaluation(
         raise ValueError("Dataset contains no evaluation records.")
 
     if len(model_outputs) != len(records):
-        raise ValueError(
-            f"Expected {len(records)} model outputs, "
-            f"received {len(model_outputs)}."
-        )
+        raise ValueError("Model output count does not match dataset.")
 
-    if any(not isinstance(output, str) or not output.strip()
-           for output in model_outputs):
+    if any(
+        not isinstance(output, str) or not output.strip()
+        for output in model_outputs
+    ):
         raise ValueError("Every model output must be a non-empty string.")
 
     if any(
@@ -128,30 +150,72 @@ def execute_evaluation(
     ):
         raise ValueError("Dataset records have an invalid format.")
 
+    if generation_latencies_ms is not None:
+        if (
+            len(generation_latencies_ms) != len(records)
+            or any(
+                not isinstance(value, (int, float))
+                or isinstance(value, bool)
+                or value < 0
+                for value in generation_latencies_ms
+            )
+        ):
+            raise ValueError("Invalid generation latency values.")
+
     run.status = "running"
     run.started_at = datetime.now(timezone.utc)
     db.commit()
 
     try:
+        references = [
+            record["expected_output"] for record in records
+        ]
+
+        embedding_texts = [
+            text
+            for pair in zip(references, model_outputs)
+            for text in pair
+        ]
+
+        embeddings = generate_embeddings(embedding_texts)
+
         exact_matches = []
         token_f1_scores = []
         jaccard_scores = []
+        semantic_scores = []
+        latency_scores = []
 
         for index, (record, output) in enumerate(
             zip(records, model_outputs)
         ):
             reference = record["expected_output"]
+
             exact_match = (
                 normalize_text(reference) == normalize_text(output)
             )
+
             token_f1 = calculate_token_f1(reference, output)
-            jaccard_similarity = calculate_jaccard_similarity(
-                reference, output
+
+            jaccard = calculate_jaccard_similarity(reference, output)
+
+            semantic_similarity = calculate_cosine_similarity(
+                embeddings[index * 2],
+                embeddings[index * 2 + 1],
             )
 
-            exact_matches.append(1.0 if exact_match else 0.0)
+            latency = (
+                generation_latencies_ms[index]
+                if generation_latencies_ms is not None
+                else None
+            )
+
+            exact_matches.append(float(exact_match))
             token_f1_scores.append(token_f1)
-            jaccard_scores.append(jaccard_similarity)
+            jaccard_scores.append(jaccard)
+            semantic_scores.append(semantic_similarity)
+
+            if latency is not None:
+                latency_scores.append(latency)
 
             db.add(
                 Trace(
@@ -166,50 +230,66 @@ def execute_evaluation(
                         "model_output": output,
                         "exact_match": exact_match,
                         "token_f1": token_f1,
-                        "jaccard_similarity": jaccard_similarity,
-                        "comparison_type": "lexical",
+                        "jaccard_similarity": jaccard,
+                        "semantic_similarity": round(
+                            semantic_similarity, 4
+                        ),
+                        "comparison_type": "lexical_and_semantic",
                     },
-                    latency_ms=None,
+                    latency_ms=latency,
                 )
             )
 
         exact_match_rate = sum(exact_matches) / len(exact_matches)
         mean_token_f1 = sum(token_f1_scores) / len(token_f1_scores)
-        mean_jaccard_similarity = sum(jaccard_scores) / len(jaccard_scores)
+        mean_jaccard = sum(jaccard_scores) / len(jaccard_scores)
+        mean_semantic = sum(semantic_scores) / len(semantic_scores)
 
-        db.add_all([
-            EvaluationResult(
-                run_id=run.id,
-                metric_name="exact_match_rate",
-                score=exact_match_rate,
-                details={
-                    "comparison_type": "normalized_exact_match",
-                    "records_evaluated": len(records),
-                },
-            ),
-            EvaluationResult(
-                run_id=run.id,
-                metric_name="mean_token_f1",
-                score=mean_token_f1,
-                details={
-                    "comparison_type": "word_overlap",
-                    "records_evaluated": len(records),
-                },
-            ),
-            EvaluationResult(
-                run_id=run.id,
-                metric_name="mean_jaccard_similarity",
-                score=mean_jaccard_similarity,
-                details={
-                    "comparison_type": "unique_token_set_overlap",
-                    "records_evaluated": len(records),
-                },
-            ),
-        ])
+        metric_results = [
+            ("exact_match_rate", exact_match_rate),
+            ("mean_token_f1", mean_token_f1),
+            ("mean_jaccard_similarity", mean_jaccard),
+            ("mean_semantic_similarity", mean_semantic),
+        ]
+
+        for metric_name, score in metric_results:
+            db.add(
+                EvaluationResult(
+                    run_id=run.id,
+                    metric_name=metric_name,
+                    score=score,
+                    details={
+                        "comparison_type": metric_name,
+                        "records_evaluated": len(records),
+                    },
+                )
+            )
+
+        mean_generation_latency = (
+            sum(latency_scores) / len(latency_scores)
+            if latency_scores
+            else None
+        )
+
+        if mean_generation_latency is not None:
+            db.add(
+                EvaluationResult(
+                    run_id=run.id,
+                    metric_name="mean_generation_latency_ms",
+                    score=mean_generation_latency,
+                    details={
+                        "measurement": "model_generation_only",
+                        "records_evaluated": len(latency_scores),
+                    },
+                )
+            )
 
         run.status = "completed"
         run.completed_at = datetime.now(timezone.utc)
+
         db.commit()
+
+        
 
         return {
             "run_id": str(run.id),
@@ -220,11 +300,18 @@ def execute_evaluation(
             "metrics": {
                 "exact_match_rate": round(exact_match_rate, 4),
                 "mean_token_f1": round(mean_token_f1, 4),
-                "mean_jaccard_similarity": round(mean_jaccard_similarity, 4),
+                "mean_jaccard_similarity": round(mean_jaccard, 4),
+                "mean_semantic_similarity": round(mean_semantic, 4),
+                "mean_generation_latency_ms": (
+                    round(mean_generation_latency, 2)
+                    if mean_generation_latency is not None
+                    else None
+                ),
             },
             "metric_interpretation": (
-                "Lexical comparison only; Jaccard measures unique-token "
-                "overlap, not semantic correctness."
+                "Lexical metrics measure word overlap. Semantic "
+                "similarity measures embedding cosine similarity. "
+                "Latency is measured separately during generation."
             ),
         }
 
