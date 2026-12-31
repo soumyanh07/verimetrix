@@ -222,3 +222,19 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 backend/.env
+
+# Environment and secrets
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+secrets.json
+
+# Frontend build output
+frontend/dist/
+
+# Local IDE and OS files
+.idea/
+.DS_Store
+Thumbs.db
