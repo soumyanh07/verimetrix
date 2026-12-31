@@ -1,4 +1,4 @@
-﻿
+﻿from app.api.v1.release_gates import router as release_gates_router
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
@@ -18,6 +18,7 @@ from app.api.v1.evaluation_runs import router as evaluation_runs_router
 from app.api.v1.safety_tests import router as safety_tests_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.projects import router as projects_router
+from app.api.v1.model_comparison import router as model_comparison_router
 
 
 # --------------------------------------------------
@@ -148,4 +149,5 @@ app.include_router(evaluation_runs_router)
 app.include_router(safety_tests_router)
 app.include_router(analytics_router)
 app.include_router(projects_router)
-
+app.include_router(model_comparison_router)
+app.include_router(release_gates_router)
